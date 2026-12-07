@@ -1,4 +1,4 @@
-# E-Commerce Web Application
+# E-Commerce Web Applications
 
 A basic online store with separate customer and administrator features.
 
