@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jhola — Online Store</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js"></script>
+<style>
+:root{--bg:#fbf6ee;--ink:#2a2118;--accent:#b4531b;--on:#fff;--line:#e3d5bf;--body:'Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--body);background:var(--bg);color:var(--ink);line-height:1.55}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:6px;padding:.55rem 1rem;background:var(--accent);color:var(--on);font-weight:600}
+button.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
+button.danger{background:#b3261e;color:#fff}
+input,textarea,select{width:100%;padding:.6rem .75rem;border:1.5px solid var(--line);border-radius:6px;background:#fff;color:#1b1b1b}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.err{color:#b3261e;font-size:.9rem;min-height:1.2em}
+
+header{background:#2a2118;color:#fff;padding:.9rem 1.25rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+header h1{font-size:1.5rem;margin-right:auto;color:#f0b76f}
+header button{background:transparent;color:#fff;border:1px solid #ffffff66}
+main{max-width:1000px;margin:1.2rem auto;padding:0 1rem}
+.filters{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem}.filters input,.filters select{flex:1;min-width:140px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:1rem}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:1rem}
+.card .ic{font-size:3rem;text-align:center;background:#f6ead8;border-radius:8px;padding:.6rem;margin-bottom:.6rem}
+.card .pr{font-weight:700;margin:.3rem 0 .6rem}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:1rem;margin-bottom:1rem}
+.row{display:flex;gap:.6rem;align-items:center;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.row:last-child{border:0}.qty{display:flex;gap:.4rem;align-items:center}.qty button{padding:.1rem .6rem}
+.form{display:grid;gap:.6rem;max-width:380px}
+</style></head><body>
+<div id="root"></div>
+<script type="text/babel">
+const api = async (path, method = 'GET', body) => {
+  const res = await fetch('/api' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(localStorage.token ? { Authorization: 'Bearer ' + localStorage.token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || 'Something went wrong');
+  return data;
+};
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const {useState,useEffect}=React;
+function App(){
+  const [user,setUser]=useState(JSON.parse(localStorage.user||'null'));
+  const [view,setView]=useState('shop');
+  const [products,setProducts]=useState([]);
+  const [cart,setCart]=useState([]);
+  const [f,setF]=useState({search:'',category:'',maxPrice:''});
+  const [note,setNote]=useState('');
+  const loadProducts=()=>api('/products?'+new URLSearchParams(f)).then(setProducts).catch(e=>setNote(e.message));
+  useEffect(()=>{loadProducts()},[f]);
+  const add=p=>{setCart(c=>c.find(i=>i._id===p._id)?c.map(i=>i._id===p._id?{...i,qty:i.qty+1}:i):[...c,{...p,qty:1}]);setNote(p.name+' added to cart')};
+  const chg=(id,d)=>setCart(c=>c.map(i=>i._id===id?{...i,qty:i.qty+d}:i).filter(i=>i.qty>0));
+  const total=cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const logout=()=>{localStorage.clear();setUser(null);setCart([]);setView('shop')};
+  const cats=[...new Set(products.map(p=>p.category))];
+  return <div>
+    <header><h1>Jhola</h1>
+      <button onClick={()=>setView('shop')}>Shop</button>
+      <button onClick={()=>setView('cart')}>Cart ({cart.reduce((s,i)=>s+i.qty,0)})</button>
+      {user&&<button onClick={()=>setView('orders')}>My orders</button>}
+      {user?.role==='admin'&&<button onClick={()=>setView('admin')}>Admin</button>}
+      {user?<button onClick={logout}>Log out ({user.name})</button>:<button onClick={()=>setView('login')}>Log in</button>}
+    </header>
+    <main>
+      {note&&<p className="err" role="status" style={{color:'#2f6b3b'}}>{note}</p>}
+      {view==='shop'&&<><div className="filters">
+        <input placeholder="Search products" value={f.search} onChange={e=>setF({...f,search:e.target.value})}/>
+        <select value={f.category} onChange={e=>setF({...f,category:e.target.value})}><option value="">All categories</option>{['Clothing','Footwear','Home Decor','Accessories',...cats].filter((v,i,a)=>a.indexOf(v)===i).map(c=><option key={c}>{c}</option>)}</select>
+        <input type="number" placeholder="Max price (₹)" value={f.maxPrice} onChange={e=>setF({...f,maxPrice:e.target.value})}/></div>
+        <div className="grid">{products.map(p=><div className="card" key={p._id}><div className="ic">{p.icon}</div><b>{p.name}</b><div><small>{p.description}</small></div><div className="pr">₹{p.price}</div><button onClick={()=>add(p)}>Add to cart</button></div>)}</div>
+        {!products.length&&<p>No products match these filters.</p>}</>}
+      {view==='cart'&&<Cart cart={cart} chg={chg} total={total} user={user} go={setView} clear={()=>setCart([])} setNote={setNote}/>}
+      {view==='login'&&<Login done={u=>{setUser(u);setView('shop')}}/>}
+      {view==='orders'&&<Orders/>}
+      {view==='admin'&&<Admin reload={loadProducts} products={products}/>}
+    </main></div>;
+}
+function Cart({cart,chg,total,user,go,clear,setNote}){
+  const place=async()=>{if(!user)return go('login');try{await api('/orders','POST',{items:cart.map(i=>({productId:i._id,qty:i.qty}))});clear();setNote('Order placed successfully!');go('orders')}catch(e){setNote(e.message)}};
+  return <div className="panel"><h2>Your cart</h2>{!cart.length&&<p>Your cart is empty.</p>}
+    {cart.map(i=><div className="row" key={i._id}><span>{i.icon} {i.name} — ₹{i.price}</span><span className="qty"><button onClick={()=>chg(i._id,-1)}>−</button>{i.qty}<button onClick={()=>chg(i._id,1)}>+</button></span></div>)}
+    {!!cart.length&&<><h3 style={{margin:'.8rem 0'}}>Total: ₹{total}</h3><button onClick={place}>{user?'Place order':'Log in to order'}</button></>}</div>;
+}
+function Login({done}){
+  const [mode,setMode]=useState('login');const [err,setErr]=useState('');
+  const submit=async e=>{e.preventDefault();try{const r=await api('/auth/'+mode,'POST',Object.fromEntries(new FormData(e.target)));localStorage.token=r.token;localStorage.user=JSON.stringify(r.user);done(r.user)}catch(x){setErr(x.message)}};
+  return <form className="panel form" onSubmit={submit}><h2>{mode==='login'?'Log in':'Create account'}</h2>
+    {mode==='register'&&<input name="name" placeholder="Name" required/>}<input name="email" type="email" placeholder="Email" required/><input name="password" type="password" placeholder="Password" required/>
+    <button>{mode==='login'?'Log in':'Register'}</button><p className="err">{err}</p>
+    <button type="button" className="ghost" onClick={()=>setMode(mode==='login'?'register':'login')}>{mode==='login'?'Create an account':'I already have an account'}</button></form>;
+}
+function Orders(){
+  const [o,setO]=useState([]);useEffect(()=>{api('/orders/my').then(setO).catch(()=>{})},[]);
+  return <div className="panel"><h2>My orders</h2>{!o.length&&<p>You have not placed any orders yet.</p>}{o.map(x=><div className="row" key={x._id}><span>{new Date(x.createdAt).toLocaleString()} — {x.items.map(i=>i.name+' ×'+i.qty).join(', ')}</span><b>₹{x.total}</b></div>)}</div>;
+}
+function Admin({reload,products}){
+  const [orders,setOrders]=useState([]);const [err,setErr]=useState('');
+  const loadO=()=>api('/orders').then(setOrders).catch(e=>setErr(e.message));useEffect(()=>{loadO()},[]);
+  const add=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));d.price=Number(d.price);try{await api('/products','POST',d);e.target.reset();reload()}catch(x){setErr(x.message)}};
+  const del=async id=>{await api('/products/'+id,'DELETE');reload()};
+  const upd=async p=>{const price=prompt('New price for '+p.name,p.price);if(price){await api('/products/'+p._id,'PUT',{price:Number(price)});reload()}};
+  return <div><div className="panel"><h2>Add product</h2><form className="form" onSubmit={add}><input name="name" placeholder="Name" required/><input name="category" placeholder="Category" required/><input name="price" type="number" placeholder="Price" required/><input name="description" placeholder="Description"/><input name="icon" placeholder="Emoji icon e.g. 🎁"/><button>Add product</button></form><p className="err">{err}</p></div>
+  <div className="panel"><h2>Manage products</h2>{products.map(p=><div className="row" key={p._id}><span>{p.icon} {p.name} — ₹{p.price}</span><span><button className="ghost" onClick={()=>upd(p)}>Edit price</button> <button className="danger" onClick={()=>del(p._id)}>Delete</button></span></div>)}</div>
+  <div className="panel"><h2>All orders</h2>{!orders.length&&<p>No orders yet.</p>}{orders.map(x=><div className="row" key={x._id}><span>{x.userName} — {x.items.map(i=>i.name+' ×'+i.qty).join(', ')}</span><b>₹{x.total}</b></div>)}</div></div>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script></body></html>

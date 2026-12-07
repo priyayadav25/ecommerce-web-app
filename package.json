@@ -1,0 +1,16 @@
+{
+  "name": "ecommerce-web-app",
+  "version": "1.0.0",
+  "description": "E-Commerce Web Application (React, Node.js, Express, MongoDB)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.9.0"
+  }
+}
